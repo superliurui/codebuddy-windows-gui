@@ -6,55 +6,50 @@
 <title>CodeBuddy Windows GUI</title>
 <style>
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, Segoe UI, Microsoft YaHei, sans-serif; margin: 0; padding: 0; background: #0f172a; color: #e2e8f0; }
-  .container { max-width: 640px; margin: 40px auto; padding: 24px; }
-  .card { background: #1e293b; border-radius: 12px; padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
-  h1 { font-size: 24px; margin: 0 0 8px; color: #ffffff; display: flex; align-items: center; gap: 10px; }
-  p.sub { font-size: 14px; color: #94a3b8; margin: 0 0 24px; }
-  .form-group { margin-bottom: 16px; }
-  label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-  input[type="text"] { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 14px; }
-  input[type="text"]:focus { outline: none; border-color: #0ea5e9; }
-  button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #0ea5e9; color: white; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Microsoft YaHei, sans-serif; margin: 0; padding: 0; background: #0f172a; color: #e2e8f0; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  .card { background: #1e293b; border-radius: 12px; padding: 40px; text-align: center; max-width: 460px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+  .logo { font-size: 42px; margin-bottom: 12px; }
+  h1 { font-size: 22px; margin: 0 0 8px; color: #ffffff; }
+  p.desc { font-size: 14px; color: #94a3b8; margin: 0 0 24px; line-height: 1.6; }
+  .url-box { margin: 20px 0; padding: 14px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: #22d3ee; }
+  button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #0ea5e9; color: white; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }
   button:hover { background: #0284c7; }
   button:disabled { opacity: 0.6; cursor: not-allowed; }
   .status { font-size: 13px; margin-top: 12px; padding: 10px 14px; border-radius: 8px; display: none; }
   .status.ok { background: #064e3b; color: #a7f3d0; border: 1px solid #10b981; }
   .status.err { background: #450a0a; color: #fca5a5; border: 1px solid #ef4444; }
   .status.info { background: #1e3a5f; color: #93c5fd; border: 1px solid #3b82f6; }
+  .spinner { display: inline-block; width: 30px; height: 30px; border: 3px solid #334155; border-top-color: #0ea5e9; border-radius: 50%; animation: spin 1s linear infinite; margin: 8px 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .hint { font-size: 12px; color: #64748b; margin-top: 20px; padding-top: 16px; border-top: 1px solid #334155; line-height: 1.6; }
-  .hint code { background: #0f172a; padding: 2px 6px; border-radius: 4px; color: #22d3ee; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .hint code { background: #0f172a; padding: 2px 6px; border-radius: 4px; color: #22d3ee; }
 </style>
 </head>
 <body>
-<div class="container">
-  <div class="card">
-    <h1>🤖 CodeBuddy Windows GUI</h1>
-    <p class="sub">在 Windows 桌面中打开运行于 WSL Ubuntu 的 CodeBuddy Web UI，无需打开浏览器。</p>
+<div class="card">
+  <div class="logo">🤖</div>
+  <h1>CodeBuddy Windows GUI</h1>
+  <p class="desc">自动连接运行在 WSL Ubuntu 中的 CodeBuddy Web UI，无需打开浏览器。</p>
 
-    <div class="form-group">
-      <label>WSL 地址（IP:端口，端口可省略）</label>
-      <input type="text" id="wslAddr" placeholder="例如 172.20.x.x:7890 或 172.20.x.x" />
-    </div>
-    <button id="connectBtn">连接 CodeBuddy</button>
+  <div id="urlBox" class="url-box" style="display:none"></div>
+  <div id="spinner" class="spinner"></div>
+  <div id="status" class="status"></div>
+  <button id="connectBtn">自动连接 CodeBuddy</button>
 
-    <div id="status" class="status"></div>
-
-    <div class="hint">
-      <strong>使用说明：</strong><br>
-      1. 确保 WSL 中已启动 CodeBuddy 服务：<code>codebuddy --serve --port 7890</code><br>
-      2. 点击下方“自动获取 WSL IP”，或手动输入 WSL 的 IP 地址<br>
-      3. 点击“连接 CodeBuddy”，本窗口将直接加载 Web UI（WebView2 渲染）<br>
-      4. 若 CodeBuddy 开启了密码认证，请在打开的页面中输入终端显示的密码<br>
-      5. WSL IP 可能会变化，如连接失败请重新获取 IP 后再连接
-    </div>
+  <div class="hint">
+    <strong>使用说明：</strong><br>
+    1. 确保 WSL 中已启动 CodeBuddy 服务：<code>codebuddy --serve --port 7890</code><br>
+    2. 点击“自动连接 CodeBuddy”，程序将从 WSL 获取带认证参数的完整 URL 并直接打开 Web UI<br>
+    3. 若 CodeBuddy 开启密码认证，URL 中已包含密码，打开后自动登录（无需手动输入）<br>
+    4. WSL IP 可能会变化，如连接失败请重新点击“自动连接 CodeBuddy”
   </div>
 </div>
 
 <script type="module">
-  const addrInput = document.getElementById('wslAddr');
+  const urlBox = document.getElementById('urlBox');
   const connectBtn = document.getElementById('connectBtn');
   const status = document.getElementById('status');
+  const spinner = document.getElementById('spinner');
 
   function showStatus(msg, type = 'info') {
     status.textContent = msg;
@@ -66,6 +61,12 @@
     status.style.display = 'none';
   }
 
+  function setLoading(loading) {
+    spinner.style.display = loading ? 'inline-block' : 'none';
+    connectBtn.disabled = loading;
+    connectBtn.textContent = loading ? '连接中…' : '自动连接 CodeBuddy';
+  }
+
   async function tauriInvoke(cmd, args = {}) {
     if (window.__TAURI__ && window.__TAURI__.invoke) {
       return await window.__TAURI__.invoke(cmd, args);
@@ -73,51 +74,42 @@
     throw new Error('不在 Tauri 容器内运行');
   }
 
-  async function getWslIp() {
-    return await tauriInvoke('get_wsl_ip_cmd');
+  async function getCodebuddyUrl() {
+    return await tauriInvoke('get_codebuddy_url_cmd');
   }
 
-  async function connect(addr) {
-    await tauriInvoke('connect_codebuddy', { ip: addr });
+  async function connect() {
+    await tauriInvoke('connect_codebuddy');
     showStatus('正在加载 CodeBuddy Web UI …', 'ok');
   }
 
   connectBtn.addEventListener('click', async () => {
     hideStatus();
-    let addr = addrInput.value.trim();
-    if (!addr) {
-      showStatus('正在自动获取 WSL IP …', 'info');
-      try {
-        addr = await getWslIp();
-        addrInput.value = addr;
-      } catch (e) {
-        showStatus('无法自动获取 WSL IP：' + e.message, 'err');
-        return;
-      }
-    }
-    connectBtn.disabled = true;
-    connectBtn.textContent = '连接中…';
+    setLoading(true);
     try {
-      await connect(addr);
+      const url = await getCodebuddyUrl();
+      urlBox.textContent = url;
+      urlBox.style.display = 'block';
+      showStatus('已获取 CodeBuddy URL，正在加载 …', 'ok');
+      await connect();
     } catch (e) {
       showStatus('连接失败：' + e.message, 'err');
-      connectBtn.disabled = false;
-      connectBtn.textContent = '连接 CodeBuddy';
+      setLoading(false);
     }
   });
 
-  // 页面加载后自动尝试获取 WSL IP 并填入
+  // 页面加载后自动尝试获取 URL 并填充
   (async () => {
+    setLoading(true);
     try {
-      const ip = await getWslIp();
-      if (ip) {
-        addrInput.value = ip;
-        showStatus('已检测到 WSL IP：' + ip + '（点击“连接 CodeBuddy”打开 Web UI）', 'ok');
-      } else {
-        showStatus('未检测到 WSL IP，请手动输入后再连接', 'err');
-      }
+      const url = await getCodebuddyUrl();
+      urlBox.textContent = url;
+      urlBox.style.display = 'block';
+      showStatus('已检测到 CodeBuddy 地址，点击“自动连接 CodeBuddy”打开 Web UI', 'ok');
     } catch (e) {
-      showStatus('无法获取 WSL IP，请手动输入：' + e.message, 'err');
+      showStatus('无法获取 CodeBuddy 地址，请确认 WSL 中已启动服务：' + e.message, 'err');
+    } finally {
+      setLoading(false);
     }
   })();
 </script>

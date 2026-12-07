@@ -4,28 +4,34 @@ use std::process::Command;
 use tauri::{AppHandle, Manager, RunEvent};
 
 const WSL_DISTRO: &str = "Ubuntu-24.04";
-const CODEBUDDY_PORT: u16 = 7890;
+const WSL_SCRIPT: &str = "/usr/local/bin/codebuddy-web-url.sh";
 
-/// 从 WSL 获取首个 IPv4 地址（供 Windows 构造 http://<wsl-ip>:7890）。
-fn get_wsl_ip() -> Result<String, String> {
+/// 在 WSL 中运行脚本，获取 CodeBuddy Web UI 的完整访问 URL（带 ?token= 或 ?password=）。
+fn fetch_wsl_codebuddy_url() -> Result<String, String> {
+    // 保活 WSL 实例
+    let _ = Command::new("wsl.exe")
+        .args(["-d", WSL_DISTRO, "-e", "sleep", "inf"])
+        .spawn();
+
     let output = Command::new("wsl.exe")
-        .args(["-d", WSL_DISTRO, "-e", "bash", "-lc", "hostname -I | awk '{print $1}'"])
+        .args(["-d", WSL_DISTRO, "-e", WSL_SCRIPT])
         .output()
         .map_err(|e| format!("wsl.exe 启动失败: {}", e))?;
 
     if !output.status.success() {
-        return Err("获取 WSL IP 失败（WSL 未就绪）".to_string());
+        let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if err.is_empty() {
+            format!("WSL 脚本 {} 执行失败", WSL_SCRIPT)
+        } else {
+            format!("WSL 执行失败: {}", err)
+        });
     }
 
-    let ip = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if ip.is_empty() {
-        return Err("WSL 未返回 IP 地址".to_string());
+    let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if url.is_empty() {
+        return Err(format!("WSL 脚本 {} 未返回 CodeBuddy URL", WSL_SCRIPT));
     }
-    Ok(ip)
-}
-
-fn build_codebuddy_url(addr: &str) -> String {
-    format!("http://{}", addr)
+    Ok(url)
 }
 
 fn navigate_to_codebuddy(app: &tauri::AppHandle, url: &str) {
@@ -35,33 +41,35 @@ fn navigate_to_codebuddy(app: &tauri::AppHandle, url: &str) {
     }
 }
 
-/// 向前端返回 WSL IP（由前端主动调用）。
+/// 向前端返回 WSL 中 CodeBuddy 的完整访问 URL（已带认证参数）。
 #[tauri::command]
-fn get_wsl_ip_cmd() -> Result<String, String> {
-    get_wsl_ip()
+fn get_codebuddy_url_cmd() -> Result<String, String> {
+    fetch_wsl_codebuddy_url()
 }
 
-/// 导航主窗口到 CodeBuddy Web UI 地址。
+/// 导航主窗口到 CodeBuddy Web UI（由前端调用）。
 #[tauri::command]
-fn connect_codebuddy(app: AppHandle, addr: String) -> Result<(), String> {
-    let addr = addr.trim();
-    if addr.is_empty() {
-        return Err("地址不能为空".to_string());
+fn connect_codebuddy(app: tauri::AppHandle) -> Result<(), String> {
+    match fetch_wsl_codebuddy_url() {
+        Ok(url) => {
+            navigate_to_codebuddy(&app, &url);
+            Ok(())
+        }
+        Err(e) => Err(e),
     }
-    // 允许用户直接输入 "ip:port" 或仅 "ip"
-    let addr = if addr.contains(':') { addr.to_string() } else { format!("{}:{}", addr, CODEBUDDY_PORT) };
-    let url = build_codebuddy_url(&addr);
-    navigate_to_codebuddy(&app, &url);
-    Ok(())
 }
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_wsl_ip_cmd, connect_codebuddy])
+        .invoke_handler(tauri::generate_handler![get_codebuddy_url_cmd, connect_codebuddy])
         .setup(|app| {
-            let _app_handle = app.handle().clone();
-            // 启动时不自动跳转，由前端调用命令获取 IP 后再导航，
-            // 这样失败时还能展示手动输入界面。
+            let app_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                match fetch_wsl_codebuddy_url() {
+                    Ok(url) => navigate_to_codebuddy(&app_handle, &url),
+                    Err(e) => eprintln!("[codebuddy-gui] 启动时获取 CodeBuddy URL 失败: {}", e),
+                }
+            });
             Ok(())
         })
         .build(tauri::generate_context!())
