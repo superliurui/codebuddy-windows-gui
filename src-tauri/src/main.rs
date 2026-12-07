@@ -43,7 +43,7 @@ fn get_wsl_ip_cmd() -> Result<String, String> {
 
 /// 导航主窗口到 CodeBuddy Web UI 地址。
 #[tauri::command]
-fn connect_codebuddy(app: tauri::AppHandle, addr: String) -> Result<(), String> {
+fn connect_codebuddy(app: AppHandle, addr: String) -> Result<(), String> {
     let addr = addr.trim();
     if addr.is_empty() {
         return Err("地址不能为空".to_string());
