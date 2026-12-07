@@ -1,0 +1,20 @@
+# Tauri build outputs
+target/
+src-tauri/target/
+src-tauri/gen/
+debug/
+
+# Bundles
+*.exe
+*.msi
+*.nsis
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
