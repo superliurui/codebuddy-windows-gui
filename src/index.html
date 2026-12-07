@@ -7,21 +7,21 @@
 <style>
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, Segoe UI, Microsoft YaHei, sans-serif; margin: 0; padding: 0; background: #0f172a; color: #e2e8f0; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
-  .card { background: #1e293b; border-radius: 12px; padding: 40px; text-align: center; max-width: 460px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+  .card { background: #1e293b; border-radius: 12px; padding: 40px; text-align: center; max-width: 480px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
   .logo { font-size: 42px; margin-bottom: 12px; }
   h1 { font-size: 22px; margin: 0 0 8px; color: #ffffff; }
   p.desc { font-size: 14px; color: #94a3b8; margin: 0 0 24px; line-height: 1.6; }
-  .url-box { margin: 20px 0; padding: 14px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: #22d3ee; }
-  button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #0ea5e9; color: white; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+  label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 6px; text-align: left; font-weight: 600; }
+  input[type="text"] { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #22d3ee; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  input[type="text"]:focus { outline: none; border-color: #0ea5e9; }
+  button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #0ea5e9; color: white; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px; }
   button:hover { background: #0284c7; }
   button:disabled { opacity: 0.6; cursor: not-allowed; }
-  .status { font-size: 13px; margin-top: 12px; padding: 10px 14px; border-radius: 8px; display: none; }
+  .status { font-size: 13px; margin-top: 12px; padding: 10px 14px; border-radius: 8px; display: none; line-height: 1.5; }
   .status.ok { background: #064e3b; color: #a7f3d0; border: 1px solid #10b981; }
   .status.err { background: #450a0a; color: #fca5a5; border: 1px solid #ef4444; }
   .status.info { background: #1e3a5f; color: #93c5fd; border: 1px solid #3b82f6; }
-  .spinner { display: inline-block; width: 30px; height: 30px; border: 3px solid #334155; border-top-color: #0ea5e9; border-radius: 50%; animation: spin 1s linear infinite; margin: 8px 0; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .hint { font-size: 12px; color: #64748b; margin-top: 20px; padding-top: 16px; border-top: 1px solid #334155; line-height: 1.6; }
+  .hint { font-size: 12px; color: #64748b; margin-top: 20px; padding-top: 16px; border-top: 1px solid #334155; line-height: 1.6; text-align: left; }
   .hint code { background: #0f172a; padding: 2px 6px; border-radius: 4px; color: #22d3ee; }
 </style>
 </head>
@@ -29,42 +29,34 @@
 <div class="card">
   <div class="logo">🤖</div>
   <h1>CodeBuddy Windows GUI</h1>
-  <p class="desc">自动连接运行在 WSL Ubuntu 中的 CodeBuddy Web UI，无需打开浏览器。</p>
+  <p class="desc">启动即自动打开 WSL Ubuntu 中的 CodeBuddy Web UI，无需浏览器。</p>
 
-  <div id="urlBox" class="url-box" style="display:none"></div>
-  <div id="spinner" class="spinner"></div>
+  <label>CodeBuddy 地址（内置固定值，可修改）</label>
+  <input type="text" id="urlInput" />
+
+  <button id="connectBtn">重新连接 CodeBuddy</button>
   <div id="status" class="status"></div>
-  <button id="connectBtn">自动连接 CodeBuddy</button>
 
   <div class="hint">
-    <strong>使用说明：</strong><br>
-    1. 确保 WSL 中已启动 CodeBuddy 服务：<code>codebuddy --serve --port 7890</code><br>
-    2. 点击“自动连接 CodeBuddy”，程序将从 WSL 获取带认证参数的完整 URL 并直接打开 Web UI<br>
-    3. 若 CodeBuddy 开启密码认证，URL 中已包含密码，打开后自动登录（无需手动输入）<br>
-    4. WSL IP 可能会变化，如连接失败请重新点击“自动连接 CodeBuddy”
+    <strong>说明：</strong><br>
+    1. 程序启动时已自动打开内置固定地址（含固定密码，自动登录）。<br>
+    2. WSL 中需运行 <code>codebuddy --serve --port 7890</code>，WSL2 的 localhost 转发让 Windows 可直接访问 <code>127.0.0.1:7890</code>。<br>
+    3. 若页面加载失败，确认服务已启动后点“重新连接 CodeBuddy”。<br>
+    4. 认证参数必须是 <code>?password=</code>（<code>?token=</code> 不会触发登录）。
   </div>
 </div>
 
 <script type="module">
-  const urlBox = document.getElementById('urlBox');
+  const urlInput = document.getElementById('urlInput');
   const connectBtn = document.getElementById('connectBtn');
   const status = document.getElementById('status');
-  const spinner = document.getElementById('spinner');
+
+  const FALLBACK_URL = 'http://127.0.0.1:7890/?password=pFMTJ_IUCMjzCHszR6BVGawmSZrKjzbCGV0DAu3G4OA';
 
   function showStatus(msg, type = 'info') {
     status.textContent = msg;
     status.className = 'status ' + type;
     status.style.display = 'block';
-  }
-
-  function hideStatus() {
-    status.style.display = 'none';
-  }
-
-  function setLoading(loading) {
-    spinner.style.display = loading ? 'inline-block' : 'none';
-    connectBtn.disabled = loading;
-    connectBtn.textContent = loading ? '连接中…' : '自动连接 CodeBuddy';
   }
 
   async function tauriInvoke(cmd, args = {}) {
@@ -74,42 +66,27 @@
     throw new Error('不在 Tauri 容器内运行');
   }
 
-  async function getCodebuddyUrl() {
-    return await tauriInvoke('get_codebuddy_url_cmd');
-  }
-
-  async function connect() {
-    await tauriInvoke('connect_codebuddy');
-    showStatus('正在加载 CodeBuddy Web UI …', 'ok');
-  }
-
   connectBtn.addEventListener('click', async () => {
-    hideStatus();
-    setLoading(true);
+    connectBtn.disabled = true;
+    connectBtn.textContent = '连接中…';
     try {
-      const url = await getCodebuddyUrl();
-      urlBox.textContent = url;
-      urlBox.style.display = 'block';
-      showStatus('已获取 CodeBuddy URL，正在加载 …', 'ok');
-      await connect();
+      await tauriInvoke('connect_codebuddy', { url: urlInput.value.trim() });
+      showStatus('正在加载 CodeBuddy Web UI …', 'ok');
     } catch (e) {
       showStatus('连接失败：' + e.message, 'err');
-      setLoading(false);
+      connectBtn.disabled = false;
+      connectBtn.textContent = '重新连接 CodeBuddy';
     }
   });
 
-  // 页面加载后自动尝试获取 URL 并填充
+  // 载入内置地址（启动时 Rust 后端已自动导航，本页面仅在加载失败时可见）
   (async () => {
-    setLoading(true);
     try {
-      const url = await getCodebuddyUrl();
-      urlBox.textContent = url;
-      urlBox.style.display = 'block';
-      showStatus('已检测到 CodeBuddy 地址，点击“自动连接 CodeBuddy”打开 Web UI', 'ok');
+      urlInput.value = await tauriInvoke('get_codebuddy_url_cmd');
+      showStatus('若未自动打开 Web UI，请点击“重新连接 CodeBuddy”。', 'info');
     } catch (e) {
-      showStatus('无法获取 CodeBuddy 地址，请确认 WSL 中已启动服务：' + e.message, 'err');
-    } finally {
-      setLoading(false);
+      urlInput.value = FALLBACK_URL;
+      showStatus('无法读取内置地址，已填入默认值：' + e.message, 'err');
     }
   })();
 </script>
