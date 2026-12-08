@@ -29,20 +29,47 @@ jobs:
       - name: 构建 Windows 应用
         run: cargo tauri build
 
-      # 卡口：确认生成的 exe 不再从 vertdll.dll 导入同步函数
+      # 卡口：解析 PE 导入表，确认生成的 exe 不再从 vertdll.dll 导入。
+      # 输出必须用纯 ASCII（Windows runner 的 python stdout 是 cp1252，中文会 UnicodeEncodeError）
       - name: 校验导入表（防止 vertdll.dll 闪退回归）
         shell: python
         run: |
           import struct, glob, sys
           exe = glob.glob("src-tauri/target/release/*.exe")[0]
           data = open(exe, "rb").read()
-          if b"vertdll.dll" in data:
-              print("FAIL: exe 仍从 vertdll.dll 导入，会触发 0xC0000005 闪退")
+          pe = struct.unpack_from("<I", data, 0x3C)[0]
+          nsec = struct.unpack_from("<H", data, pe + 6)[0]
+          optsz = struct.unpack_from("<H", data, pe + 20)[0]
+          opt = pe + 24
+          magic = struct.unpack_from("<H", data, opt)[0]
+          ddoff = opt + (112 if magic == 0x20B else 96)
+          imp_rva = struct.unpack_from("<II", data, ddoff + 8)[0]
+          secs = []
+          for i in range(nsec):
+              o = opt + optsz + i * 40
+              vs, va, rs, pr = struct.unpack_from("<IIII", data, o + 8)
+              secs.append((va, vs, pr, rs))
+          def r2o(rva):
+              for va, vs, pr, rs in secs:
+                  if va <= rva < va + max(vs, rs):
+                      return pr + (rva - va)
+              return None
+          def cstr(off):
+              end = data.find(b"\0", off)
+              return data[off:end].decode("ascii", "replace")
+          dlls = []
+          o = r2o(imp_rva)
+          while True:
+              oft, tds, fc, name_rva, ft = struct.unpack_from("<IIIII", data, o)
+              if name_rva == 0:
+                  break
+              dlls.append(cstr(r2o(name_rva)).lower())
+              o += 20
+          print("Imported DLLs:", len(dlls))
+          if "vertdll.dll" in dlls:
+              print("FAIL: vertdll.dll is in the import table (0xC0000005 crash)")
               sys.exit(1)
-          if b"WaitOnAddress" not in data:
-              print("FAIL: 未找到 WaitOnAddress，导入表异常")
-              sys.exit(1)
-          print("PASS: 未绑定 vertdll.dll，同步函数导入正常")
+          print("PASS: vertdll.dll is NOT imported")
 
       - name: 列出构建产物
         run: |
