@@ -16,14 +16,33 @@ jobs:
       - name: Checkout 代码
         uses: actions/checkout@v4
 
+      # 固定 Rust 1.99.1：1.100 起 std 的 WaitOnAddress 链接解析回归会让
+      # WaitOnAddress/WakeByAddress* 绑定到 vertdll.dll，导致 Windows 11 24H2 启动即闪退。
       - name: 安装 Rust 工具链
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
 
       - name: 安装 Tauri CLI
         run: cargo install tauri-cli --version ^1.6
 
       - name: 构建 Windows 应用
         run: cargo tauri build
+
+      # 卡口：确认生成的 exe 不再从 vertdll.dll 导入同步函数
+      - name: 校验导入表（防止 vertdll.dll 闪退回归）
+        shell: python
+        run: |
+          import struct, glob, sys
+          exe = glob.glob("src-tauri/target/release/*.exe")[0]
+          data = open(exe, "rb").read()
+          if b"vertdll.dll" in data:
+              print("FAIL: exe 仍从 vertdll.dll 导入，会触发 0xC0000005 闪退")
+              sys.exit(1)
+          if b"WaitOnAddress" not in data:
+              print("FAIL: 未找到 WaitOnAddress，导入表异常")
+              sys.exit(1)
+          print("PASS: 未绑定 vertdll.dll，同步函数导入正常")
 
       - name: 列出构建产物
         run: |
@@ -51,15 +70,20 @@ jobs:
             自动构建的 Windows 客户端，用于连接 WSL 中的 CodeBuddy Web UI。
 
             ### 资源文件
-            - `codebuddy-windows-gui.exe` — **单文件原生免安装版**（推荐，双击即用，无需安装）
+            - `CodeBuddy.Windows.GUI.exe` — **单文件原生免安装版**（推荐，双击即用，无需安装）
             - `CodeBuddy.Windows.GUI_x64-setup.exe` — NSIS 安装器
             - `.msi` — MSI 安装包
 
             ### 使用方法
-            1. 运行单文件 `codebuddy-windows-gui.exe`（需系统已安装 WebView2）。
-            2. 确保 WSL 中已启动 `codebuddy --serve --port 7890`。
-            3. 在 GUI 中点击“自动获取 WSL IP”，再点击“连接 CodeBuddy”。
-            4. 若开启密码认证，在 Web UI 登录页输入终端显示的密码。
+            1. 确保 WSL 中已启动 `codebuddy --serve --port 7890`。
+            2. 双击单文件 `CodeBuddy.Windows.GUI.exe`（需系统已安装 WebView2）。
+            3. 程序自动打开内置固定地址 `http://127.0.0.1:7890/?password=...` 并登录。
+            4. 若加载失败，点击界面上的“重新连接 CodeBuddy”。
+
+            ### 本版本修复
+            修复 Windows 11 24H2 上启动即闪退（0xC0000005 / vertdll.dll）：
+            Rust 1.100 链接回归导致 WaitOnAddress 等同步函数错误绑定到 vertdll.dll。
+            已通过前置 synchronization.lib 与固定 Rust 1.99.1 工具链解决，并在 CI 加入导入表卡口。
           files: |
             src-tauri/target/release/*.exe
             src-tauri/target/release/bundle/nsis/*.exe

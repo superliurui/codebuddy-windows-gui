@@ -1,0 +1,6 @@
+# Rust 1.100 链接回归防护 (rust-lang/rust#165915)
+# 1.100 起 std 的 WaitOnAddress/WakeByAddress* 解析依赖链接库顺序，
+# 旧 windows-sys 会把它们绑定到 vertdll.dll，导致 Windows 11 24H2 启动即 0xC0000005。
+# 前置 synchronization.lib 使这三个函数回到 api-ms-win-core-synch-l1-2-0.dll。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=synchronization.lib"]
